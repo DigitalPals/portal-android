@@ -5,9 +5,13 @@ on:
     branches: [main]
   pull_request:
 
+# Linux x64 jobs of trusted events run on ephemeral Beast VMs (DigitalPals/ci-platform
+# github-runners): push, workflow_dispatch, schedule and same-repository pull requests.
+# Fork pull requests, and everything while the BEAST_RUNNERS variable is "off", use
+# GitHub-hosted runners. The Beast runners' job hook rejects any other event as well.
 jobs:
   unit-tests:
-    runs-on: ubuntu-latest
+    runs-on: ${{ vars.BEAST_RUNNERS != 'off' && (contains(fromJSON('["push","workflow_dispatch","schedule"]'), github.event_name) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository)) && fromJSON('["self-hosted","linux","x64","beast-portal-android"]') || 'ubuntu-latest' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -25,10 +29,14 @@ jobs:
           java-version: "17"
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: "platforms;android-36 build-tools;36.0.0"
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-disabled: ${{ runner.environment != 'github-hosted' }}
 
       - name: Run Portal Android unit tests
         env:
